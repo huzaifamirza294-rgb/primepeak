@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Prime Peak Invoice</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f0f0; color: #222; min-height: 100vh; }
+  #app { max-width: 480px; margin: 0 auto; background: #fff; min-height: 100vh; display: flex; flex-direction: column; }
+  .header { background: #111; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .header-btn { background: #e00; color: #fff; border: none; border-radius: 6px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .header-btn.ghost { background: transparent; border: 1px solid #555; color: #ccc; }
+  .screen { display: none; flex: 1; flex-direction: column; overflow-y: auto; }
+  .screen.active { display: flex; }
+
+  .home-banner { background: linear-gradient(135deg, #111 60%, #c00 100%); padding: 24px 16px 20px; display: flex; align-items: center; gap: 14px; }
+  .logo-box { background: #fff; border-radius: 10px; padding: 6px 10px; }
+  .banner-text h2 { color: #fff; font-size: 20px; font-weight: 800; letter-spacing: 1px; }
+  .banner-text p { color: #ffaaaa; font-size: 12px; margin-top: 3px; }
+
+  .sync-bar { padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; border-bottom: 1px solid #eee; }
+  .sync-pill { display: flex; align-items: center; gap: 6px; background: #f5f5f5; border-radius: 20px; padding: 5px 12px; }
+  .sync-dot { width: 8px; height: 8px; border-radius: 50%; background: #ccc; flex-shrink: 0; }
+  .sync-dot.green { background: #0a0; }
+  .sync-dot.red { background: #e00; }
+  .sync-dot.yellow { background: #fa0; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+  .pending-badge { background: #e00; color: #fff; border-radius: 20px; padding: 3px 10px; font-size: 11px; font-weight: 700; }
+
+  .new-btn { margin: 14px 16px 4px; background: #e00; color: #fff; border: none; border-radius: 10px; padding: 14px; font-size: 16px; font-weight: 700; cursor: pointer; width: calc(100% - 32px); }
+  .section-label { font-size: 11px; font-weight: 700; color: #888; letter-spacing: 1px; padding: 14px 16px 6px; text-transform: uppercase; }
+  .invoice-list { padding: 0 16px 80px; display: flex; flex-direction: column; gap: 10px; }
+  .invoice-card { background: #fff; border: 1px solid #eee; border-radius: 12px; padding: 14px 16px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.06); display: flex; justify-content: space-between; align-items: center; }
+  .invoice-card.pending-sync { border-left: 3px solid #fa0; }
+  .inv-left h3 { font-size: 14px; font-weight: 700; color: #111; }
+  .inv-left p { font-size: 12px; color: #888; margin-top: 2px; }
+  .inv-right { text-align: right; }
+  .inv-right .amount { font-size: 15px; font-weight: 800; color: #e00; }
+  .inv-right .date { font-size: 11px; color: #aaa; }
+  .empty-state { text-align: center; padding: 48px 24px; color: #aaa; }
+  .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+
+  .editor-body { padding: 16px; padding-bottom: 100px; flex: 1; overflow-y: auto; }
+  .logo-preview { display: flex; align-items: center; gap: 10px; background: #111; border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; }
+  .logo-preview-text .co { color: #fff; font-size: 16px; font-weight: 800; letter-spacing: 1px; }
+  .logo-preview-text .tagline { color: #f88; font-size: 10px; letter-spacing: 1px; }
+  .card { background: #fff; border: 1px solid #e8e8e8; border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .card-title { font-size: 12px; font-weight: 700; color: #e00; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 12px; border-bottom: 1px solid #f0f0f0; padding-bottom: 8px; }
+  .field { margin-bottom: 12px; }
+  .field label { font-size: 11px; color: #888; font-weight: 600; display: block; margin-bottom: 4px; text-transform: uppercase; }
+  .field input, .field select, .field textarea { width: 100%; border: 1px solid #ddd; border-radius: 8px; padding: 10px 12px; font-size: 14px; color: #111; background: #fafafa; outline: none; font-family: inherit; }
+  .field input:focus, .field select:focus, .field textarea:focus { border-color: #e00; background: #fff; box-shadow: 0 0 0 3px rgba(220,0,0,0.08); }
+  .field textarea { resize: vertical; min-height: 70px; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .items-header { display: grid; grid-template-columns: 1fr 70px 55px 70px 28px; gap: 6px; padding: 6px 0; border-bottom: 1px solid #eee; }
+  .items-header span { font-size: 10px; font-weight: 700; color: #999; text-transform: uppercase; }
+  .item-row { display: grid; grid-template-columns: 1fr 70px 55px 70px 28px; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid #f5f5f5; }
+  .item-row input { border: 1px solid #e0e0e0; border-radius: 6px; padding: 7px 8px; font-size: 13px; background: #fafafa; width: 100%; }
+  .item-row input:focus { border-color: #e00; background: #fff; outline: none; }
+  .del-btn { background: #ffeeee; border: none; border-radius: 6px; color: #e00; font-size: 16px; cursor: pointer; width: 28px; height: 32px; display: flex; align-items: center; justify-content: center; }
+  .add-item-btn { background: #f0f0f0; border: 1px dashed #bbb; border-radius: 8px; padding: 10px; font-size: 13px; color: #666; cursor: pointer; width: 100%; margin-top: 10px; }
+  .totals-box { margin-top: 12px; border-top: 2px solid #111; padding-top: 10px; }
+  .total-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; }
+  .total-row.grand { font-weight: 800; font-size: 16px; color: #e00; border-top: 1px solid #eee; margin-top: 6px; padding-top: 8px; }
+  .bottom-bar { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: #fff; border-top: 1px solid #eee; padding: 10px 16px; display: flex; gap: 10px; z-index: 200; }
+  .bottom-bar button { flex: 1; padding: 13px; border-radius: 10px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn-save { background: #111; color: #fff; }
+  .btn-preview { background: #e00; color: #fff; }
+
+  #preview-screen { background: #f0f0f0; }
+  .preview-toolbar { background: #111; padding: 12px 16px; display: flex; gap: 8px; align-items: center; position: sticky; top: 0; z-index: 100; }
+  .preview-toolbar button { background: #e00; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .preview-toolbar button.ghost { background: #333; }
+  .preview-toolbar span { color: #aaa; font-size: 13px; margin-left: auto; }
+  .invoice-preview { background: #fff; margin: 16px; border-radius: 12px; padding: 24px 20px; box-shadow: 0 2px 16px rgba(0,0,0,0.1); }
+  .inv-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; }
+  .inv-logo { display: flex; align-items: center; gap: 8px; }
+  .inv-company h2 { font-size: 16px; font-weight: 900; color: #111; }
+  .inv-company p { font-size: 11px; color: #666; margin-top: 2px; line-height: 1.5; }
+  .inv-right-head { text-align: right; }
+  .inv-right-head .inv-title { font-size: 22px; font-weight: 900; color: #e00; letter-spacing: 2px; }
+  .inv-right-head p { font-size: 11px; color: #666; margin-top: 4px; }
+  .inv-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .inv-meta-box { background: #f8f8f8; border-radius: 8px; padding: 10px; }
+  .inv-meta-box h4 { font-size: 10px; font-weight: 700; color: #e00; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+  .inv-meta-box p { font-size: 12px; color: #333; line-height: 1.6; }
+  .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }
+  .inv-table th { background: #111; color: #fff; padding: 8px 10px; text-align: left; font-size: 11px; }
+  .inv-table td { padding: 8px 10px; border-bottom: 1px solid #f0f0f0; }
+  .inv-table .right { text-align: right; }
+  .inv-totals { margin-left: auto; width: 55%; }
+  .inv-totals table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .inv-totals td { padding: 5px 8px; }
+  .inv-totals .total-label { color: #888; }
+  .inv-totals .total-val { text-align: right; font-weight: 600; }
+  .inv-totals .grand-row td { font-size: 15px; font-weight: 800; color: #e00; border-top: 2px solid #111; padding-top: 8px; }
+  .inv-payment { margin-top: 14px; background: #f8f8f8; border-radius: 8px; padding: 12px; }
+  .inv-payment h4 { font-size: 11px; font-weight: 700; color: #e00; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 8px; }
+  .inv-payment-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 12px; }
+  .inv-payment-grid span { color: #888; }
+  .inv-payment-grid strong { color: #111; }
+  .inv-footer { margin-top: 16px; text-align: center; font-size: 11px; color: #bbb; border-top: 1px solid #eee; padding-top: 12px; }
+
+  .loading-overlay { position: fixed; top:0;left:0;width:100%;height:100%; background: rgba(0,0,0,0.5); display: none; align-items: center; justify-content: center; z-index: 999; }
+  .loading-overlay.show { display: flex; }
+  .loading-box { background: #fff; border-radius: 16px; padding: 28px 32px; text-align: center; }
+  .spinner { width: 36px; height: 36px; border: 4px solid #eee; border-top-color: #e00; border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 12px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: #111; color: #fff; padding: 10px 20px; border-radius: 20px; font-size: 13px; z-index: 9999; display: none; white-space: nowrap; }
+  .toast.show { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HOME -->
+  <div id="home-screen" class="screen active">
+    <div class="home-banner">
+      <div class="logo-box">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="54" height="54">
+          <g transform="translate(50,50) rotate(45)"><rect x="-36" y="-36" width="72" height="72" fill="none" stroke="#e00" stroke-width="7" rx="4"/></g>
+          <text x="50" y="48" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="18" font-weight="900" fill="#111">PP</text>
+          <text x="50" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="7" fill="#e00" letter-spacing="1">INDUSTRIES</text>
+        </svg>
+      </div>
+      <div class="banner-text"><h2>PRIME PEAK</h2><p>Invoice Manager</p></div>
+    </div>
+
+    <div class="sync-bar">
+      <div class="sync-pill">
+        <div class="sync-dot" id="sync-dot"></div>
+        <span id="sync-status" style="font-size:12px;color:#555;">Checking...</span>
+      </div>
+      <span id="pending-badge" class="pending-badge" style="display:none">0 pending</span>
+    </div>
+
+    <button class="new-btn" onclick="newInvoice()">+ New Invoice</button>
+    <div class="section-label">All Invoices</div>
+    <div class="invoice-list" id="invoice-list">
+      <div class="empty-state"><div class="icon">🧾</div><p>Loading...</p></div>
+    </div>
+  </div>
+
+  <!-- EDITOR -->
+  <div id="editor-screen" class="screen">
+    <div class="header">
+      <button class="header-btn ghost" onclick="goHome()">← Back</button>
+      <span style="font-size:13px;color:#aaa" id="inv-number-label">New Invoice</span>
+      <button class="header-btn ghost" onclick="deleteInvoice()" style="color:#f88;border-color:#f88;">Delete</button>
+    </div>
+    <div class="editor-body">
+      <div class="logo-preview">
+        <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+          <g transform="translate(50,50) rotate(45)"><rect x="-36" y="-36" width="72" height="72" fill="none" stroke="#e00" stroke-width="7" rx="4"/></g>
+          <text x="50" y="48" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="18" font-weight="900" fill="#fff">PP</text>
+          <text x="50" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="7" fill="#f88" letter-spacing="1">INDUSTRIES</text>
+        </svg>
+        <div class="logo-preview-text"><div class="co">PRIME PEAK</div><div class="tagline">INDUSTRIES</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📄 Invoice Details</div>
+        <div class="row2">
+          <div class="field"><label>Invoice No</label><input id="f-inv-no" type="text" value="1001"></div>
+          <div class="field"><label>Date</label><input id="f-date" type="date"></div>
+        </div>
+        <div class="field"><label>Currency</label>
+          <select id="f-currency">
+            <option value="USD">USD ($)</option><option value="EUR">EUR (€)</option>
+            <option value="GBP">GBP (£)</option><option value="PKR">PKR (Rs)</option>
+            <option value="AED">AED (د.إ)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🏢 Your Company Info</div>
+        <div class="field"><label>Company Name</label><input id="f-my-company" type="text" value="PRIME PEAK INDUSTRIES"></div>
+        <div class="field"><label>Your Name</label><input id="f-my-name" type="text"></div>
+        <div class="field"><label>Address</label><input id="f-my-address" type="text"></div>
+        <div class="field"><label>Phone</label><input id="f-my-phone" type="tel"></div>
+        <div class="field"><label>Email</label><input id="f-my-email" type="email"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👤 Bill To (Client)</div>
+        <div class="field"><label>Client Name</label><input id="f-client-name" type="text"></div>
+        <div class="field"><label>Company Name</label><input id="f-client-company" type="text"></div>
+        <div class="field"><label>Address</label><input id="f-client-address" type="text"></div>
+        <div class="field"><label>City, Country</label><input id="f-client-city" type="text"></div>
+        <div class="field"><label>Phone</label><input id="f-client-phone" type="tel"></div>
+        <div class="field"><label>Email</label><input id="f-client-email" type="email"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📦 Items</div>
+        <div class="items-header">
+          <span>Description</span><span>Price</span><span>Qty</span><span>Total</span><span></span>
+        </div>
+        <div id="items-container"></div>
+        <button class="add-item-btn" onclick="addItem()">+ Add Item</button>
+        <div class="totals-box">
+          <div class="total-row"><span>Subtotal</span><span id="subtotal-display">0.00</span></div>
+          <div class="field" style="margin:8px 0 4px"><label>Discount (%)</label><input id="f-discount" type="number" min="0" max="100" value="0" oninput="recalcTotals()"></div>
+          <div class="field" style="margin:0 0 4px"><label>Tax (%)</label><input id="f-tax" type="number" min="0" max="100" value="0" oninput="recalcTotals()"></div>
+          <div class="total-row grand"><span>TOTAL</span><span id="grand-display">0.00</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">💳 Payment Info</div>
+        <div class="row2">
+          <div class="field"><label>Payment Method</label>
+            <select id="f-pay-method"><option>Western Union</option><option>Bank Transfer</option><option>PayPal</option><option>Cash</option><option>Wise</option><option>Other</option></select>
+          </div>
+          <div class="field"><label>Status</label>
+            <select id="f-pay-status"><option>Unpaid</option><option>Paid</option><option>Partial</option></select>
+          </div>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Amount Received</label><input id="f-received" type="number" value="0"></div>
+          <div class="field"><label>Received Date</label><input id="f-received-date" type="date"></div>
+        </div>
+        <div class="field"><label>Courier / Shipping</label><input id="f-courier" type="text" placeholder="e.g. DHL, FedEx"></div>
+        <div class="field"><label>Tracking Number</label><input id="f-tracking" type="text"></div>
+        <div class="row2">
+          <div class="field"><label>Sample Sent Date</label><input id="f-sent-date" type="date"></div>
+          <div class="field"><label>Bank / IBAN</label><input id="f-bank" type="text"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📝 Notes</div>
+        <div class="field"><textarea id="f-notes" placeholder="Payment terms, delivery notes..."></textarea></div>
+      </div>
+    </div>
+    <div class="bottom-bar">
+      <button class="btn-save" onclick="saveInvoice()">💾 Save</button>
+      <button class="btn-preview" onclick="previewInvoice()">👁 Preview</button>
+    </div>
+  </div>
+
+  <!-- PREVIEW -->
+  <div id="preview-screen" class="screen">
+    <div class="preview-toolbar">
+      <button class="ghost" onclick="backToEditor()">← Edit</button>
+      <button onclick="shareInvoice()">Share / Print</button>
+      <span id="preview-inv-label">Invoice</span>
+    </div>
+    <div id="preview-content" class="invoice-preview"></div>
+    <div style="height:24px"></div>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loading-overlay">
+  <div class="loading-box">
+    <div class="spinner"></div>
+    <div id="loading-text" style="font-size:14px;color:#444;font-weight:600;">Please wait...</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ============================================================
+// CONFIG
+// ============================================================
+const SUPABASE_URL = 'https://tlfhwyzxnobrbyaoikgb.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRsZmh3eXp4bm9icmJ5YW9pa2diIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5NDk1MDgsImV4cCI6MjA5NzUyNTUwOH0.1wj-wQK3MfVBwzu-UfSmaL8xv-jHpVw8H93fu5wDbnI';
+const HEADERS = { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Prefer': 'return=representation' };
+
+// ============================================================
+// LOCAL DB (IndexedDB) — works offline
+// ============================================================
+let db;
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('PrimePeakDB', 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('invoices')) {
+        const store = d.createObjectStore('invoices', { keyPath: 'localId', autoIncrement: true });
+        store.createIndex('cloudId', 'cloudId', { unique: false });
+        store.createIndex('synced', 'synced', { unique: false });
+      }
+    };
+    req.onsuccess = e => { db = e.target.result; resolve(db); };
+    req.onerror = e => reject(e);
+  });
+}
+
+function dbGetAll() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('invoices', 'readonly');
+    const req = tx.objectStore('invoices').getAll();
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = reject;
+  });
+}
+
+function dbPut(record) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('invoices', 'readwrite');
+    const req = tx.objectStore('invoices').put(record);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = reject;
+  });
+}
+
+function dbDelete(localId) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('invoices', 'readwrite');
+    const req = tx.objectStore('invoices').delete(localId);
+    req.onsuccess = () => resolve();
+    req.onerror = reject;
+  });
+}
+
+// ============================================================
+// STATE
+// ============================================================
+let invoices = [];
+let currentLocalId = null;
+let isOnline = navigator.onLine;
+let itemCount = 0;
+
+// ============================================================
+// ONLINE/OFFLINE DETECTION
+// ============================================================
+window.addEventListener('online', () => { isOnline = true; updateSyncUI(); syncPending(); });
+window.addEventListener('offline', () => { isOnline = false; updateSyncUI(); });
+
+function updateSyncUI() {
+  const dot = document.getElementById('sync-dot');
+  const status = document.getElementById('sync-status');
+  if (isOnline) {
+    dot.className = 'sync-dot green';
+    status.textContent = 'Online — Synced ✓';
+  } else {
+    dot.className = 'sync-dot red';
+    status.textContent = 'Offline — saving locally';
+  }
+}
+
+async function updatePendingBadge() {
+  const all = await dbGetAll();
+  const pending = all.filter(r => !r.synced || r.pendingDelete);
+  const badge = document.getElementById('pending-badge');
+  if (pending.length > 0) {
+    badge.style.display = 'inline-block';
+    badge.textContent = pending.length + ' pending sync';
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+// ============================================================
+// SYNC PENDING TO CLOUD
+// ============================================================
+async function syncPending() {
+  if (!isOnline) return;
+  const all = await dbGetAll();
+  const pending = all.filter(r => !r.synced || r.pendingDelete);
+  if (!pending.length) return;
+
+  setSyncStatus('yellow', 'Syncing...');
+  let synced = 0;
+  for (const record of pending) {
+    try {
+      if (record.pendingDelete && record.cloudId) {
+        // Delete from cloud
+        await fetch(`${SUPABASE_URL}/rest/v1/invoices?id=eq.${record.cloudId}`, { method: 'DELETE', headers: HEADERS });
+        await dbDelete(record.localId);
+      } else if (record.cloudId) {
+        // Update
+        await fetch(`${SUPABASE_URL}/rest/v1/invoices?id=eq.${record.cloudId}`, {
+          method: 'PATCH', headers: HEADERS,
+          body: JSON.stringify({ data: record.data, updated_at: new Date().toISOString() })
+        });
+        record.synced = true;
+        await dbPut(record);
+      } else {
+        // Insert new
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/invoices`, {
+          method: 'POST', headers: HEADERS,
+          body: JSON.stringify({ data: record.data })
+        });
+        const json = await res.json();
+        if (json && json[0]) { record.cloudId = json[0].id; }
+        record.synced = true;
+        await dbPut(record);
+      }
+      synced++;
+    } catch(e) { /* skip failed, try next time */ }
+  }
+  await updatePendingBadge();
+  setSyncStatus('green', 'Online — Synced ✓');
+  if (synced > 0) showToast(`☁️ ${synced} invoice(s) synced!`);
+  await loadInvoices();
+}
+
+// ============================================================
+// LOAD ALL
+// ============================================================
+async function loadInvoices() {
+  updateSyncUI();
+  const all = await dbGetAll();
+  // Filter out pending deletes
+  invoices = all.filter(r => !r.pendingDelete).sort((a,b) => (b.localId||0)-(a.localId||0));
+  renderList();
+  await updatePendingBadge();
+
+  // If online, also fetch from cloud and merge
+  if (isOnline) {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/invoices?order=created_at.desc`, { headers: HEADERS });
+      const cloudRows = await res.json();
+      // Add cloud records that are not in local DB
+      const localCloudIds = all.map(r => r.cloudId).filter(Boolean);
+      for (const row of cloudRows) {
+        if (!localCloudIds.includes(row.id)) {
+          await dbPut({ data: row.data, cloudId: row.id, synced: true });
+        }
+      }
+      const refreshed = await dbGetAll();
+      invoices = refreshed.filter(r => !r.pendingDelete).sort((a,b) => (b.localId||0)-(a.localId||0));
+      renderList();
+      setSyncStatus('green', 'Online — Synced ✓');
+    } catch(e) {
+      setSyncStatus('red', 'Offline — saving locally');
+    }
+  }
+}
+
+function setSyncStatus(color, text) {
+  const dot = document.getElementById('sync-dot');
+  const status = document.getElementById('sync-status');
+  dot.className = 'sync-dot ' + color;
+  status.textContent = text;
+}
+
+// ============================================================
+// SCREENS
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+function goHome() { showScreen('home-screen'); loadInvoices(); }
+function backToEditor() { showScreen('editor-screen'); }
+
+// ============================================================
+// LIST
+// ============================================================
+function renderList() {
+  const el = document.getElementById('invoice-list');
+  if (!invoices.length) {
+    el.innerHTML = '<div class="empty-state"><div class="icon">🧾</div><p>No invoices yet.<br>Tap <b>New Invoice</b> to start.</p></div>';
+    return;
+  }
+  el.innerHTML = invoices.map((inv, i) => {
+    const d = inv.data || {};
+    const isPending = !inv.synced;
+    return `<div class="invoice-card ${isPending ? 'pending-sync' : ''}" onclick="editInvoice(${i})">
+      <div class="inv-left">
+        <h3>${d.clientCompany || d.clientName || 'Client'}</h3>
+        <p>Invoice #${d.invNo || '—'} · <span style="color:${d.payStatus==='Paid'?'#080':'#e00'}">${d.payStatus||'Unpaid'}</span>${isPending ? ' · <span style="color:#fa0">⏳ Pending</span>' : ''}</p>
+      </div>
+      <div class="inv-right">
+        <div class="amount">${d.currency||'USD'} ${parseFloat(d.grandTotal||0).toFixed(2)}</div>
+        <div class="date">${d.date||''}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ============================================================
+// NEW / EDIT
+// ============================================================
+function newInvoice() {
+  currentLocalId = null;
+  resetForm();
+  document.getElementById('f-date').valueAsDate = new Date();
+  document.getElementById('f-inv-no').value = 1000 + invoices.length + 1;
+  document.getElementById('inv-number-label').textContent = 'New Invoice';
+  showScreen('editor-screen');
+}
+
+function resetForm() {
+  ['f-inv-no','f-my-name','f-my-address','f-my-phone','f-my-email',
+   'f-client-name','f-client-company','f-client-address','f-client-city',
+   'f-client-phone','f-client-email','f-courier','f-tracking','f-bank','f-notes']
+    .forEach(id => { const e = document.getElementById(id); if (e) e.value = ''; });
+  document.getElementById('f-my-company').value = 'PRIME PEAK INDUSTRIES';
+  document.getElementById('f-received').value = '0';
+  document.getElementById('f-discount').value = '0';
+  document.getElementById('f-tax').value = '0';
+  document.getElementById('f-pay-method').value = 'Western Union';
+  document.getElementById('f-pay-status').value = 'Unpaid';
+  document.getElementById('f-currency').value = 'USD';
+  document.getElementById('f-date').value = '';
+  document.getElementById('f-received-date').value = '';
+  document.getElementById('f-sent-date').value = '';
+  itemCount = 0;
+  document.getElementById('items-container').innerHTML = '';
+  addItem(); recalcTotals();
+}
+
+function editInvoice(idx) {
+  const inv = invoices[idx];
+  currentLocalId = inv.localId;
+  const d = inv.data || {};
+  document.getElementById('inv-number-label').textContent = `Invoice #${d.invNo}`;
+  const map = {
+    'f-inv-no': d.invNo, 'f-date': d.date, 'f-currency': d.currency,
+    'f-my-company': d.myCompany, 'f-my-name': d.myName, 'f-my-address': d.myAddress,
+    'f-my-phone': d.myPhone, 'f-my-email': d.myEmail,
+    'f-client-name': d.clientName, 'f-client-company': d.clientCompany,
+    'f-client-address': d.clientAddress, 'f-client-city': d.clientCity,
+    'f-client-phone': d.clientPhone, 'f-client-email': d.clientEmail,
+    'f-discount': d.discount, 'f-tax': d.tax,
+    'f-pay-method': d.payMethod, 'f-pay-status': d.payStatus,
+    'f-received': d.received, 'f-received-date': d.receivedDate,
+    'f-courier': d.courier, 'f-tracking': d.tracking,
+    'f-sent-date': d.sentDate, 'f-bank': d.bank, 'f-notes': d.notes
+  };
+  Object.entries(map).forEach(([id, val]) => { const e = document.getElementById(id); if (e && val !== undefined) e.value = val; });
+  itemCount = 0;
+  document.getElementById('items-container').innerHTML = '';
+  (d.items || []).forEach(it => addItem(it));
+  recalcTotals();
+  showScreen('editor-screen');
+}
+
+// ============================================================
+// ITEMS
+// ============================================================
+function addItem(data = {}) {
+  const id = itemCount++;
+  const row = document.createElement('div');
+  row.className = 'item-row'; row.id = `item-row-${id}`;
+  row.innerHTML = `
+    <input type="text" placeholder="Description" value="${data.desc||''}" id="item-desc-${id}">
+    <input type="number" placeholder="Price" value="${data.price||''}" id="item-price-${id}" oninput="recalcRow(${id})">
+    <input type="number" placeholder="Qty" value="${data.qty||1}" id="item-qty-${id}" oninput="recalcRow(${id})">
+    <input type="text" value="${data.total||''}" id="item-total-${id}" readonly style="background:#f5f5f5">
+    <button class="del-btn" onclick="removeItem(${id})">×</button>`;
+  document.getElementById('items-container').appendChild(row);
+  if (data.price) recalcRow(id);
+}
+function removeItem(id) { const el = document.getElementById(`item-row-${id}`); if (el) el.remove(); recalcTotals(); }
+function recalcRow(id) {
+  const p = parseFloat(document.getElementById(`item-price-${id}`)?.value)||0;
+  const q = parseFloat(document.getElementById(`item-qty-${id}`)?.value)||0;
+  const t = document.getElementById(`item-total-${id}`);
+  if (t) t.value = (p*q).toFixed(2);
+  recalcTotals();
+}
+function recalcTotals() {
+  let sub = 0;
+  document.querySelectorAll('[id^="item-total-"]').forEach(el => { sub += parseFloat(el.value)||0; });
+  const disc = parseFloat(document.getElementById('f-discount')?.value)||0;
+  const tax = parseFloat(document.getElementById('f-tax')?.value)||0;
+  const afterDisc = sub - (sub*disc/100);
+  const grand = afterDisc + (afterDisc*tax/100);
+  const cur = document.getElementById('f-currency')?.value||'USD';
+  document.getElementById('subtotal-display').textContent = cur+' '+sub.toFixed(2);
+  document.getElementById('grand-display').textContent = cur+' '+grand.toFixed(2);
+}
+
+// ============================================================
+// COLLECT
+// ============================================================
+function collectFormData() {
+  const items = []; let sub = 0;
+  document.querySelectorAll('[id^="item-row-"]').forEach(row => {
+    const id = row.id.replace('item-row-','');
+    const desc = document.getElementById(`item-desc-${id}`)?.value||'';
+    const price = parseFloat(document.getElementById(`item-price-${id}`)?.value)||0;
+    const qty = parseFloat(document.getElementById(`item-qty-${id}`)?.value)||0;
+    const total = price*qty;
+    if (desc||price) { items.push({desc,price,qty,total:total.toFixed(2)}); sub+=total; }
+  });
+  const disc = parseFloat(document.getElementById('f-discount').value)||0;
+  const tax = parseFloat(document.getElementById('f-tax').value)||0;
+  const afterDisc = sub-(sub*disc/100);
+  const grand = afterDisc+(afterDisc*tax/100);
+  return {
+    invNo: document.getElementById('f-inv-no').value,
+    date: document.getElementById('f-date').value,
+    currency: document.getElementById('f-currency').value,
+    myCompany: document.getElementById('f-my-company').value,
+    myName: document.getElementById('f-my-name').value,
+    myAddress: document.getElementById('f-my-address').value,
+    myPhone: document.getElementById('f-my-phone').value,
+    myEmail: document.getElementById('f-my-email').value,
+    clientName: document.getElementById('f-client-name').value,
+    clientCompany: document.getElementById('f-client-company').value,
+    clientAddress: document.getElementById('f-client-address').value,
+    clientCity: document.getElementById('f-client-city').value,
+    clientPhone: document.getElementById('f-client-phone').value,
+    clientEmail: document.getElementById('f-client-email').value,
+    items, subtotal: sub.toFixed(2), discount: disc, tax,
+    grandTotal: grand.toFixed(2),
+    payMethod: document.getElementById('f-pay-method').value,
+    payStatus: document.getElementById('f-pay-status').value,
+    received: document.getElementById('f-received').value,
+    receivedDate: document.getElementById('f-received-date').value,
+    courier: document.getElementById('f-courier').value,
+    tracking: document.getElementById('f-tracking').value,
+    sentDate: document.getElementById('f-sent-date').value,
+    bank: document.getElementById('f-bank').value,
+    notes: document.getElementById('f-notes').value
+  };
+}
+
+// ============================================================
+// SAVE — always local first, then cloud if online
+// ============================================================
+async function saveInvoice() {
+  const data = collectFormData();
+  showLoading('Saving...');
+  try {
+    let record;
+    if (currentLocalId) {
+      // Get existing record
+      const all = await dbGetAll();
+      record = all.find(r => r.localId === currentLocalId);
+      record.data = data;
+      record.synced = false; // mark for sync
+    } else {
+      record = { data, synced: false, cloudId: null };
+    }
+    const newLocalId = await dbPut(record);
+    if (!currentLocalId) currentLocalId = newLocalId;
+    hideLoading();
+    showToast(isOnline ? '💾 Saved!' : '💾 Saved locally — will sync when online');
+    await updatePendingBadge();
+    // If online, sync immediately
+    if (isOnline) { await syncPending(); }
+    await loadInvoices();
+  } catch(e) {
+    hideLoading();
+    showToast('Error saving: ' + e.message);
+  }
+}
+
+async function deleteInvoice() {
+  if (!currentLocalId) { goHome(); return; }
+  if (!confirm('Delete this invoice?')) return;
+  showLoading('Deleting...');
+  const all = await dbGetAll();
+  const record = all.find(r => r.localId === currentLocalId);
+  if (record) {
+    if (record.cloudId && isOnline) {
+      // delete from cloud immediately
+      await fetch(`${SUPABASE_URL}/rest/v1/invoices?id=eq.${record.cloudId}`, { method: 'DELETE', headers: HEADERS });
+      await dbDelete(record.localId);
+    } else if (record.cloudId) {
+      // mark for pending delete
+      record.pendingDelete = true;
+      await dbPut(record);
+    } else {
+      // never synced, just delete locally
+      await dbDelete(record.localId);
+    }
+  }
+  hideLoading();
+  showToast('Deleted!');
+  currentLocalId = null;
+  goHome();
+}
+
+// ============================================================
+// PREVIEW
+// ============================================================
+const LOGO_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="44" height="44">
+  <g transform="translate(50,50) rotate(45)"><rect x="-36" y="-36" width="72" height="72" fill="none" stroke="#e00" stroke-width="7" rx="4"/></g>
+  <text x="50" y="48" text-anchor="middle" font-family="Arial Black,sans-serif" font-size="18" font-weight="900" fill="#111">PP</text>
+  <text x="50" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="7" fill="#e00" letter-spacing="1">INDUSTRIES</text>
+</svg>`;
+
+function previewInvoice() {
+  const d = collectFormData();
+  document.getElementById('preview-inv-label').textContent = `Invoice #${d.invNo}`;
+  const itemRows = d.items.map((it,i) => `<tr><td>${i+1}</td><td>${it.desc}</td><td class="right">${d.currency} ${parseFloat(it.price).toFixed(2)}</td><td class="right">${it.qty}</td><td class="right">${d.currency} ${it.total}</td></tr>`).join('');
+  const discAmt = (parseFloat(d.subtotal)*d.discount/100).toFixed(2);
+  const afterDisc = parseFloat(d.subtotal)-parseFloat(discAmt);
+  const taxAmt = (afterDisc*d.tax/100).toFixed(2);
+  document.getElementById('preview-content').innerHTML = `
+    <div class="inv-head">
+      <div class="inv-logo">${LOGO_SVG}<div class="inv-company"><h2>${d.myCompany}</h2><p>${d.myName}<br>${d.myAddress}<br>${d.myPhone}<br>${d.myEmail}</p></div></div>
+      <div class="inv-right-head"><div class="inv-title">INVOICE</div><p>#${d.invNo}<br>${d.date}</p></div>
+    </div>
+    <div class="inv-meta">
+      <div class="inv-meta-box"><h4>Bill To</h4><p><b>${d.clientName}</b><br>${d.clientCompany}<br>${d.clientAddress}<br>${d.clientCity}<br>${d.clientPhone}<br>${d.clientEmail}</p></div>
+      <div class="inv-meta-box"><h4>Payment</h4><p><b style="color:${d.payStatus==='Paid'?'#080':'#e00'}">${d.payStatus}</b><br>${d.payMethod}<br>${d.bank?'Acc: '+d.bank:''}</p></div>
+    </div>
+    <table class="inv-table"><thead><tr><th>#</th><th>Description</th><th class="right">Price</th><th class="right">Qty</th><th class="right">Total</th></tr></thead><tbody>${itemRows}</tbody></table>
+    <div class="inv-totals"><table>
+      <tr><td class="total-label">Subtotal</td><td class="total-val">${d.currency} ${d.subtotal}</td></tr>
+      ${d.discount>0?`<tr><td class="total-label">Discount (${d.discount}%)</td><td class="total-val">- ${d.currency} ${discAmt}</td></tr>`:''}
+      ${d.tax>0?`<tr><td class="total-label">Tax (${d.tax}%)</td><td class="total-val">${d.currency} ${taxAmt}</td></tr>`:''}
+      <tr class="grand-row"><td>TOTAL</td><td>${d.currency} ${d.grandTotal}</td></tr>
+    </table></div>
+    <div class="inv-payment"><h4>Shipping & Payment</h4><div class="inv-payment-grid">
+      ${d.received?`<span>Received:</span><strong>${d.currency} ${d.received}</strong>`:''}
+      ${d.receivedDate?`<span>Received Date:</span><strong>${d.receivedDate}</strong>`:''}
+      ${d.sentDate?`<span>Sample Sent:</span><strong>${d.sentDate}</strong>`:''}
+      ${d.courier?`<span>Courier:</span><strong>${d.courier}</strong>`:''}
+      ${d.tracking?`<span>Tracking:</span><strong>${d.tracking}</strong>`:''}
+    </div></div>
+    ${d.notes?`<div style="margin-top:12px;padding:10px;background:#fffbf0;border-radius:8px;font-size:12px;color:#555;border-left:3px solid #e00"><b>Notes:</b> ${d.notes}</div>`:''}
+    <div class="inv-footer">Thank you for your business · ${d.myCompany}</div>`;
+  showScreen('preview-screen');
+}
+
+function shareInvoice() {
+  if (navigator.share) { navigator.share({ title: 'Prime Peak Invoice' }); }
+  else { window.print(); }
+}
+
+function showLoading(text) { document.getElementById('loading-text').textContent = text||'Loading...'; document.getElementById('loading-overlay').classList.add('show'); }
+function hideLoading() { document.getElementById('loading-overlay').classList.remove('show'); }
+function showToast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000); }
+
+// ============================================================
+// INIT
+// ============================================================
+openDB().then(() => loadInvoices());
+</script>
+</body>
+</html>
